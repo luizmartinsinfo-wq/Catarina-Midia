@@ -1,4 +1,4 @@
-name: Catarina Midia 1.0.0 - Windows x64
+name: Catarina Midia 1.0.1 - Windows x64
 on:
   workflow_dispatch:
   push:
@@ -6,6 +6,7 @@ on:
     paths:
       - 'CatarinaMidia_1.0.0_Fonte.zip'
       - '.github/workflows/build-windows.yml'
+      - 'patches/midia-1.0.1.py'
 permissions:
   contents: write
 jobs:
@@ -22,17 +23,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Expand-Archive -LiteralPath 'CatarinaMidia_1.0.0_Fonte.zip' -DestinationPath fonte
           if (!(Test-Path 'fonte/CatarinaMidia_1.0.0/CMakeLists.txt')) { throw 'Fonte 1.0.0 ausente' }
-      - name: Corrigir cabecalho Qt da pre-escuta
+      - name: Aplicar atualizacao 1.0.1
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $p = 'fonte/CatarinaMidia_1.0.0/src/main.cpp'
-          $s = [IO.File]::ReadAllText((Resolve-Path $p).Path)
-          if (!$s.Contains('#include <QAudioDevice>')) {
-            if (!$s.Contains('#include <QAudioOutput>')) { throw 'Fonte inesperado' }
-            $s = $s.Replace('#include <QAudioOutput>', "#include <QAudioOutput>`n#include <QAudioDevice>")
-            [IO.File]::WriteAllText((Resolve-Path $p).Path, $s, [Text.UTF8Encoding]::new($false))
-          }
+          python patches/midia-1.0.1.py fonte/CatarinaMidia_1.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.1 falhou' }
       - name: Instalar MSYS2 e Qt6
         uses: msys2/setup-msys2@v2
         with:
@@ -93,11 +89,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = 'CatarinaMidia-1.0.0-Windows-x64-Homologacao.zip'
+          $zip = 'CatarinaMidia-1.0.1-Windows-x64-Homologacao.zip'
           Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
           if (!(Test-Path $zip)) { throw 'ZIP ausente' }
-          $tag = "v1.0.0-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.0 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
+          $tag = "v1.0.1-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.1 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
           if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
           if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
