@@ -7,13 +7,15 @@ on:
       - 'CatarinaMidia_1.0.0_Fonte.zip'
       - '.github/workflows/build-windows.yml'
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-2022
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Extrair fonte 1.0.0
         shell: pwsh
         run: |
@@ -85,10 +87,17 @@ jobs:
           test -d dist/multimedia
           test -f dist/Qt6Multimedia.dll
           test -f 'dist/Catarina Midia.exe'
-      - name: Disponibilizar pacote de homologacao
-        uses: actions/upload-artifact@v4
-        with:
-          name: CatarinaMidia-1.0.0-Windows-x64-Homologacao
-          path: dist/
-          if-no-files-found: error
-          retention-days: 14
+      - name: Publicar ZIP em pre-release privada
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = 'CatarinaMidia-1.0.0-Windows-x64-Homologacao.zip'
+          Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
+          if (!(Test-Path $zip)) { throw 'ZIP ausente' }
+          $tag = "v1.0.0-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.0 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
+          if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
+          gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
+          if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
