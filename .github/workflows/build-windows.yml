@@ -1,4 +1,4 @@
-name: Catarina Midia 1.0.1 - Windows x64
+name: Catarina Midia 1.0.2 - Windows x64
 on:
   workflow_dispatch:
   push:
@@ -6,7 +6,7 @@ on:
     paths:
       - 'CatarinaMidia_1.0.0_Fonte.zip'
       - '.github/workflows/build-windows.yml'
-      - 'patches/midia-1.0.1.py'
+      - 'patches/**'
 permissions:
   contents: write
 jobs:
@@ -29,6 +29,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           python patches/midia-1.0.1.py fonte/CatarinaMidia_1.0.0
           if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.1 falhou' }
+      - name: Aplicar atualizacao 1.0.2
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python patches/midia-1.0.2.py fonte/CatarinaMidia_1.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.2 falhou' }
       - name: Instalar MSYS2 e Qt6
         uses: msys2/setup-msys2@v2
         with:
@@ -41,6 +47,7 @@ jobs:
             mingw-w64-ucrt-x86_64-qt6-base
             mingw-w64-ucrt-x86_64-qt6-multimedia
             mingw-w64-ucrt-x86_64-qt6-multimedia-ffmpeg
+            mingw-w64-ucrt-x86_64-ffmpeg
       - name: Compilar e testar
         shell: msys2 {0}
         run: |
@@ -54,6 +61,7 @@ jobs:
           set -euo pipefail
           mkdir -p dist
           cp 'build/Catarina Midia.exe' dist/
+          cp "$MINGW_PREFIX/bin/ffprobe.exe" dist/
           cp fonte/CatarinaMidia_1.0.0/LEIA_PRIMEIRO.txt dist/
           cp -r fonte/CatarinaMidia_1.0.0/exemplo dist/
           deploy=$(command -v windeployqt6 || command -v windeployqt || true)
@@ -83,17 +91,19 @@ jobs:
           test -d dist/multimedia
           test -f dist/Qt6Multimedia.dll
           test -f 'dist/Catarina Midia.exe'
+          test -f dist/ffprobe.exe
+          (cd dist && ./ffprobe.exe -version)
       - name: Publicar ZIP em pre-release privada
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = 'CatarinaMidia-1.0.1-Windows-x64-Homologacao.zip'
+          $zip = 'CatarinaMidia-1.0.2-Windows-x64-Homologacao.zip'
           Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
           if (!(Test-Path $zip)) { throw 'ZIP ausente' }
-          $tag = "v1.0.1-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.1 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
+          $tag = "v1.0.2-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.2 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
           if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
           if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
