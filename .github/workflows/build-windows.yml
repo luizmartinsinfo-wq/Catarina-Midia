@@ -20,6 +20,17 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Expand-Archive -LiteralPath 'CatarinaMidia_1.0.0_Fonte.zip' -DestinationPath fonte
           if (!(Test-Path 'fonte/CatarinaMidia_1.0.0/CMakeLists.txt')) { throw 'Fonte 1.0.0 ausente' }
+      - name: Corrigir cabecalho Qt da pre-escuta
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $p = 'fonte/CatarinaMidia_1.0.0/src/main.cpp'
+          $s = [IO.File]::ReadAllText((Resolve-Path $p).Path)
+          if (!$s.Contains('#include <QAudioDevice>')) {
+            if (!$s.Contains('#include <QAudioOutput>')) { throw 'Fonte inesperado' }
+            $s = $s.Replace('#include <QAudioOutput>', "#include <QAudioOutput>`n#include <QAudioDevice>")
+            [IO.File]::WriteAllText((Resolve-Path $p).Path, $s, [Text.UTF8Encoding]::new($false))
+          }
       - name: Instalar MSYS2 e Qt6
         uses: msys2/setup-msys2@v2
         with:
@@ -47,8 +58,17 @@ jobs:
           cp 'build/Catarina Midia.exe' dist/
           cp fonte/CatarinaMidia_1.0.0/LEIA_PRIMEIRO.txt dist/
           cp -r fonte/CatarinaMidia_1.0.0/exemplo dist/
-          deploy=$(command -v windeployqt6 || command -v windeployqt)
+          deploy=$(command -v windeployqt6 || command -v windeployqt || true)
+          if [[ -z "$deploy" ]]; then
+            deploy=$(find "$MINGW_PREFIX" -type f \( -iname 'windeployqt.exe' -o -iname 'windeployqt6.exe' \) -print -quit)
+          fi
+          test -n "$deploy"
           "$deploy" --release --no-translations 'dist/Catarina Midia.exe'
+          plugin=$(find "$MINGW_PREFIX" -type f -iname '*ffmpeg*plugin.dll' -print -quit)
+          if [[ -n "$plugin" ]]; then
+            mkdir -p dist/multimedia
+            cp "$plugin" dist/multimedia/
+          fi
           changed=1
           while (( changed )); do
             changed=0
