@@ -65,6 +65,8 @@ rep('QStringList files(const QString& root)const{QStringList out;for(const auto&
 s=s.replace('midia::nameToken(u(f))','midia::nameToken(u(QFileInfo(f).fileName()))')
 s=s.replace('a.push_back({u(f),rules.value','a.push_back({u(QFileInfo(f).fileName()),rules.value')
 rep('void scan(){if(sourceFolder.isEmpty())','void scan(){reloadTts();if(sourceFolder.isEmpty())')
+rep('for(auto& c:commands)list<<q(c);','for(auto& c:commands)if(!dynamicTts.contains(c))list<<q(c);')
+rep('commands=std::move(next);settings.setValue("comandos",s);','commands=std::move(next);settings.setValue("comandos",s);ttsEntries.clear();dynamicTts.clear();reloadTts();refreshLibrary();')
 rep('if(!n||n.inactive)item->setForeground(QColor("#e1b75c"));if(item->data(Qt::UserRole+1).toString()==previous)library->setCurrentItem(item);}highlight(selectedCode); }','''if(!n||n.inactive)item->setForeground(QColor("#e1b75c"));if(item->data(Qt::UserRole+1).toString()==previous)library->setCurrentItem(item);}
  for(auto it=ttsEntries.cbegin();it!=ttsEntries.cend();++it){auto title=it.value().value("nome").toString();if(!filter.isEmpty()&&!(title+" "+it.key()).contains(filter,Qt::CaseInsensitive))continue;auto* item=new QListWidgetItem("TTS • "+title+" ("+it.key()+")",library);item->setData(Qt::UserRole,it.key());item->setToolTip("Comando dinâmico da Automação; áudio gerado na hora");item->setForeground(QColor("#6cb5e8"));}
  highlight(selectedCode); }''')
@@ -120,12 +122,13 @@ s=s.replace('QTabBar* daysBar=nullptr;QString copiedToken;','QTabBar* daysBar=nu
 a=s.index('    void refreshDays(){');b=s.index('    QString selectedFile',a)
 s=s[:a]+r'''    void refreshDays(){if(!originLabel)return;auto day=QLocale(QLocale::Portuguese,QLocale::Brazil).dayName(currentDate.dayOfWeek());auto mode=settings.value("feriados/"+iso(currentDate)).toString();originLabel->setText(day+" • "+(mode.isEmpty()?(QFileInfo::exists(draft(currentDate))||dirty?"DIÁRIO":"MODELO SEMANAL"):"FERIADO / ESPECIAL"));}
 '''+s[b:]
+s=s.replace('if(at<int(t.size())&&mapa::upper(t[at])=="APOIOCULT")continue;','if(at<int(t.size())&&mapa::upper(t[at])=="APOIOCULT")continue;if(at>0&&at<int(t.size())&&pinned(currentDate,next[idx].minuteOfDay,q(t[at-1]))&&pinned(currentDate,next[idx].minuteOfDay,q(t[at])))continue;')
 s=s.replace('std::stable_sort(order.begin(),order.end(),','std::mt19937 rng(unsigned(currentDate.toJulianDay()));std::shuffle(order.begin(),order.end(),rng);std::stable_sort(order.begin(),order.end(),')
 s=s.replace('return o;\n    }','''for(auto k:settings.allKeys())if(k.startsWith("fixos/")){auto prefixDay="fixos/data/"+iso(day)+"/";auto prefixWeek="fixos/semana/"+QString::number(day.dayOfWeek())+"/";if(k.startsWith(prefixDay)||k.startsWith(prefixWeek)){bool ok=false;int m=k.section('/',-1).toInt(&ok);if(ok)for(auto v:pinList(day,m))o.pinned[m].insert(u(v));}}
       return o;
     }''',1)
 s+=r'''
-    QString absoluteSetting(QString v)const{return QDir::isAbsolutePath(v)?QDir::cleanPath(v):QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(v);}
+    QString absoluteSetting(QString v)const{return QDir::isAbsolutePath(v)?QDir::cleanPath(v):QDir::cleanPath(QDir(QCoreApplication::applicationDirPath()).absoluteFilePath(v));}
     QString portableSetting(QString v)const{auto rel=QDir(QCoreApplication::applicationDirPath()).relativeFilePath(v);return QDir::isAbsolutePath(rel)?QDir::cleanPath(v):rel;}
     void menuAction(QMenu* m,QString text,std::function<void()> f){connect(m->addAction(text),&QAction::triggered,this,[f]{f();});}
     QStringList pinList(QDate d,int m)const{return settings.value("fixos/data/"+iso(d)+"/"+QString::number(m),settings.value("fixos/semana/"+QString::number(d.dayOfWeek())+"/"+QString::number(m))).toStringList();}
@@ -177,3 +180,17 @@ TTS: lê GRADES/TTS_ATALHOS.json publicado pela Automação; selecione o atalho 
 Auto MAPA começa desligado. Teste a publicação e a execução de TTS dentro do MAPA em ambiente de homologação antes de ir ao ar.
 Maker e motor da Automação não são modificados nesta compilação. Backup periódico, acesso simultâneo de editores e instalador MSI/EXE ainda não incluídos.
 ''',encoding='utf-8')
+
+p=root/'tests/midia2_test.cpp';s=p.read_text(encoding='utf-8')
+s=s.replace('#include <iostream>','#include <iostream>\n#include <filesystem>\n#include <fstream>')
+needle=' std::cout<<"MIDIA RULES OK\\n";'
+if needle not in s:raise RuntimeError('test anchor missing')
+s=s.replace(needle,r''' opt.duration["APOIOSAIDA"]=5;opt.limits[510]={180,1};opt.pinned[510].insert("D");
+ auto fixed=filter(e,opt,m);check(fixed.entries[4].keep&&fixed.entries.back().keep&&fixed.actual<=180,"fixed audio protected from trimming");
+ namespace fs=std::filesystem;auto folder=fs::temp_directory_path()/"catarina_midia_week_alias_test";fs::remove_all(folder);fs::create_directories(folder);
+ auto save=[&](const char* name,const char* text){std::ofstream f(folder/name,std::ios::binary);f<<text;};
+ save("QUA.txt","08:00 C010\n");save("QUINTA.txt","09:00 C011\n");save("SABA.txt","10:00 C012\n");save("DOM.txt","11:00 C013\n");save("Mapa09-12-2026.txt","# DIA SEM INTERVALOS\n");save("Mapa10-12-2026.txt","12:00 C014\n");
+ auto weekly=catarina::txt::readWindow({},folder,"2026-12-09",5,false);check(weekly.errors.empty()&&weekly.blocks.size()==4&&weekly.blocks[0].minuteOfDay==480&&weekly.blocks[1].minuteOfDay==540,"weekly abbreviations and full names, ignores daily");
+ auto daily=catarina::txt::readWindow({},folder,"2026-12-09",2,true);check(daily.errors.empty()&&daily.blocks.size()==1&&daily.blocks[0].minuteOfDay==720,"empty daily priority and prefixed daily names");fs::remove_all(folder);
+ std::cout<<"MIDIA RULES OK\n";''')
+p.write_text(s,encoding='utf-8')
