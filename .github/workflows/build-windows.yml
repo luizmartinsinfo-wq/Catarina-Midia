@@ -7,6 +7,7 @@ on:
       - 'CatarinaMidia_1.0.0_Fonte.zip'
       - '.github/workflows/build-windows.yml'
       - 'patches/**'
+      - 'packaging/**'
 permissions:
   contents: write
 jobs:
@@ -99,7 +100,23 @@ jobs:
           test -f 'dist/Catarina Midia.exe'
           test -f dist/ffprobe.exe
           (cd dist && ./ffprobe.exe -version)
-      - name: Publicar ZIP em pre-release privada
+      - name: Gerar instalador Windows Inno Setup
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+            if ($LASTEXITCODE -ne 0) { throw 'Instalacao do Inno Setup falhou' }
+          }
+          if (!(Test-Path $iscc)) { throw 'Compilador Inno Setup ausente' }
+          & $iscc /Qp /DMyAppVersion=1.0.3 'packaging/catarina-midia.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Compilacao do instalador falhou' }
+          $setup = 'installer/CatarinaMidia-1.0.3-Setup-x64.exe'
+          if (!(Test-Path $setup)) { throw 'Instalador nao gerado' }
+          Get-Item $setup | Select-Object Name,Length
+          Get-FileHash $setup -Algorithm SHA256
+      - name: Publicar instalador e ZIP em pre-release privada
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -109,7 +126,8 @@ jobs:
           Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
           if (!(Test-Path $zip)) { throw 'ZIP ausente' }
           $tag = "v1.0.3-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.3 - Windows x64 (homologacao)' --notes 'Pacote portatil de homologacao. Extraia a pasta completa no PC do ar. Leia LEIA_PRIMEIRO.txt. Base DADOS compartilhada, um editor por vez. Auto MAPA inicialmente desligado.'
+          $setup = 'installer/CatarinaMidia-1.0.3-Setup-x64.exe'
+          gh release create $tag $zip $setup --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.3 - Windows x64 (homologacao)' --notes 'Instalador Windows e ZIP portatil de homologacao. Instale no PC do ar; feche somente o Midia em todos os PCs antes da atualizacao. Base DADOS preservada, um editor por vez. Compartilhamento de rede configurado manualmente. Auto MAPA inicialmente desligado.'
           if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
           if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
