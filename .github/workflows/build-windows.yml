@@ -1,4 +1,4 @@
-name: Catarina Midia 1.0.2 - Windows x64
+name: Catarina Midia 1.0.3 - Windows x64
 on:
   workflow_dispatch:
   push:
@@ -35,6 +35,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           python patches/midia-1.0.2.py fonte/CatarinaMidia_1.0.0
           if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.2 falhou' }
+      - name: Aplicar atualizacao 1.0.3
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python patches/midia-1.0.3.py fonte/CatarinaMidia_1.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.3 falhou' }
       - name: Instalar MSYS2 e Qt6
         uses: msys2/setup-msys2@v2
         with:
@@ -99,11 +105,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = 'CatarinaMidia-1.0.2-Windows-x64-Homologacao.zip'
+          $zip = 'CatarinaMidia-1.0.3-Windows-x64-Homologacao.zip'
           Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
           if (!(Test-Path $zip)) { throw 'ZIP ausente' }
-          $tag = "v1.0.2-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.2 - Windows x64 (homologacao)' --notes 'Pacote portatil para testes no notebook. Extraia todos os arquivos antes de abrir Catarina Midia.exe. Auto MAPA inicialmente desligado.'
+          $tag = "v1.0.3-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          gh release create $tag $zip --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.3 - Windows x64 (homologacao)' --notes 'Pacote portatil de homologacao. Extraia a pasta completa no PC do ar. Leia LEIA_PRIMEIRO.txt. Base DADOS compartilhada, um editor por vez. Auto MAPA inicialmente desligado.'
           if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
           if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
