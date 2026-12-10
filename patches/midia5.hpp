@@ -4,8 +4,8 @@
 namespace midia5 {
 using Slots=std::map<int,std::string>; // zero-based absolute slot
 inline bool same(const std::string& a,const std::string& b){return mapa::upper(a)==mapa::upper(b);}
-inline bool matches(const std::vector<std::string>& t,const Slots& slots){
- for(auto& [p,v]:slots)if(p<0||p>=int(t.size())||!same(t[p],v))return false;return true;
+inline bool matches(const std::vector<std::string>& t,const Slots& fixedSlots){
+ for(auto& [p,v]:fixedSlots)if(p<0||p>=int(t.size())||!same(t[p],v))return false;return true;
 }
 // Insert a contiguous sequence, preserving existing absolute anchors and the closing ID.
 // Reapplying an identical rule is idempotent. Existing occurrences elsewhere are a conflict,
