@@ -25,7 +25,7 @@ def core(s):
    verified.insert(minute);std::vector<const Entry*> kept;for(auto& e:r.entries)if(e.keep)kept.push_back(&e);
    for(auto& [p,t]:opt.positions.at(minute))if(p<0||p>=int(kept.size())||(!midia5::same(t,kept[p]->token)&&!midia5::same(t,kept[p]->code))){r.conflict=true;if(!details)throw std::runtime_error("Sequencia FIXA incompleta no bloco "+mapa::hour(minute)+" (midia ausente, regra ou posicao)");}
   }''')
- s=rep(s,'if(out.txt.empty())out.txt=','''for(auto& [m,slots]:opt.positions)if(!slots.empty()&&m>cutoff&&!verified.contains(m)&&!midia::blocked(gaps,{date,midia::weekday(date),m})&&std::any_of(blocks.begin(),blocks.end(),[&](auto& b){return b.minuteOfDay==m;}))if(!details)throw std::runtime_error("Sequencia FIXA sem midia no bloco "+mapa::hour(m));
+ s=rep(s,'if(out.txt.empty())out.txt=','''for(auto& [m,fixedSlots]:opt.positions)if(!fixedSlots.empty()&&m>cutoff&&!verified.contains(m)&&!midia::blocked(gaps,{date,midia::weekday(date),m})&&std::any_of(blocks.begin(),blocks.end(),[&](auto& b){return b.minuteOfDay==m;}))if(!details)throw std::runtime_error("Sequencia FIXA sem midia no bloco "+mapa::hour(m));
  if(out.txt.empty())out.txt=''')
  return s
 edit('src/midia2.hpp',core)
@@ -62,7 +62,7 @@ def main(s):
  return s
 edit('src/main.cpp',main)
 def ui(s):
- s=rep(s,'return o;\n    }','''for(auto k:settings.allKeys())if(k.startsWith("posicoes/data/"+iso(day)+"/")){bool ok=false;int m=k.section('/',-1).toInt(&ok);if(ok){auto slots=positions(day,m);if(!slots.empty()){o.positions[m]=slots;for(auto& [i,t]:slots)o.pinned[m].insert(u(groupCode(q(t))));}}}
+ s=rep(s,'return o;\n    }','''for(auto k:settings.allKeys())if(k.startsWith("posicoes/data/"+iso(day)+"/")){bool ok=false;int m=k.section('/',-1).toInt(&ok);if(ok){auto fixedSlots=positions(day,m);if(!fixedSlots.empty()){o.positions[m]=fixedSlots;for(auto& [i,t]:fixedSlots)o.pinned[m].insert(u(groupCode(q(t))));}}}
       return o;
     }''')
  s=rep(s,'if(!dragging)render();}else nextProbe();','if(!dragging){refreshLibrary();render();}}else nextProbe();')
@@ -79,13 +79,13 @@ p.write_text(s,encoding='utf-8')
 # Small unit tests for positional rules using existing suite.
 p=root/'tests/midia2_test.cpp';s=p.read_text(encoding='utf-8')
 anchor=' std::cout<<"MIDIA RULES OK\\n";'
-s=rep(s,anchor,r''' midia5::Slots slots{{0,"APOIOCULT"}};
+s=rep(s,anchor,r''' midia5::Slots fixedSlots{{0,"APOIOCULT"}};
  std::vector<std::string> source={"APOIOCULT","C010","C011","APOIOSAIDA"};
- auto inserted=midia5::place(source,slots,1,{"SINALDAHORA","TTSHC","C030"},true);
+ auto inserted=midia5::place(source,fixedSlots,1,{"SINALDAHORA","TTSHC","C030"},true);
  check(inserted==std::vector<std::string>({"APOIOCULT","SINALDAHORA","TTSHC","C030","C010","C011","APOIOSAIDA"}),"fixed sponsored sequence");
- check(midia5::place(inserted,slots,1,{"SINALDAHORA","TTSHC","C030"},true)==inserted,"idempotent placement");
- bool collision=false;try{midia5::place(inserted,slots,2,{"V"},true);}catch(...){collision=true;}check(collision,"fixed collision");
- check(!midia5::matches({"APOIOCULT","V","SINALDAHORA","TTSHC","C030"},slots),"reject shifted sequence");
+ check(midia5::place(inserted,fixedSlots,1,{"SINALDAHORA","TTSHC","C030"},true)==inserted,"idempotent placement");
+ bool collision=false;try{midia5::place(inserted,fixedSlots,2,{"V"},true);}catch(...){collision=true;}check(collision,"fixed collision");
+ check(!midia5::matches({"APOIOCULT","V","SINALDAHORA","TTSHC","C030"},fixedSlots),"reject shifted sequence");
  std::set<int> seen,chosen;check(midia5::occurs(3,0,8,seen,chosen,480)&&!midia5::occurs(3,1,8,seen,chosen,500)&&midia5::occurs(3,2,9,seen,chosen,540),"one per hour");
  std::cout<<"MIDIA RULES OK\n";''')
 p.write_text(s,encoding='utf-8')
