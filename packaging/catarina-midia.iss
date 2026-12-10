@@ -1,5 +1,5 @@
 ﻿#ifndef MyAppVersion
-  #define MyAppVersion "1.0.3"
+  #define MyAppVersion "1.0.4"
 #endif
 
 [Setup]
@@ -33,7 +33,7 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 Name: "desktopicon"; Description: "Criar atalho na área de trabalho"; GroupDescription: "Atalhos:"; Flags: checkedonce
 
 [Dirs]
-Name: "{app}\DADOS"; Flags: uninsneveruninstall
+Name: "{app}\DADOS"; Permissions: users-modify; Flags: uninsneveruninstall
 
 [Files]
 Source: "..\dist\*"; DestDir: "{app}"; Excludes: "DADOS,DADOS\*"; Flags: ignoreversion recursesubdirs createallsubdirs
