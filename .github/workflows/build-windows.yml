@@ -1,4 +1,4 @@
-name: Catarina Midia 1.0.4 - Windows x64
+name: Catarina Midia 1.0.5 - Windows x64
 on:
   workflow_dispatch:
   push:
@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-windows.yml'
       - 'patches/**'
       - 'packaging/**'
+concurrency:
+  group: midia-windows-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
@@ -48,6 +51,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           python patches/midia-1.0.4.py fonte/CatarinaMidia_1.0.0
           if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.4 falhou' }
+      - name: Aplicar atualizacao 1.0.5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python patches/midia-1.0.5.py fonte/CatarinaMidia_1.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Patch 1.0.5 falhou' }
       - name: Instalar MSYS2 e Qt6
         uses: msys2/setup-msys2@v2
         with:
@@ -116,9 +125,9 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Instalacao do Inno Setup falhou' }
           }
           if (!(Test-Path $iscc)) { throw 'Compilador Inno Setup ausente' }
-          & $iscc /Qp /DMyAppVersion=1.0.4 'packaging/catarina-midia.iss'
+          & $iscc /Qp /DMyAppVersion=1.0.5 'packaging/catarina-midia.iss'
           if ($LASTEXITCODE -ne 0) { throw 'Compilacao do instalador falhou' }
-          $setup = 'installer/CatarinaMidia-1.0.4-Setup-x64.exe'
+          $setup = 'installer/CatarinaMidia-1.0.5-Setup-x64.exe'
           if (!(Test-Path $setup)) { throw 'Instalador nao gerado' }
           Get-Item $setup | Select-Object Name,Length
           Get-FileHash $setup -Algorithm SHA256
@@ -128,12 +137,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $zip = 'CatarinaMidia-1.0.4-Windows-x64-Homologacao.zip'
+          $zip = 'CatarinaMidia-1.0.5-Windows-x64-Homologacao.zip'
           Compress-Archive -Path 'dist/*' -DestinationPath $zip -CompressionLevel Optimal
           if (!(Test-Path $zip)) { throw 'ZIP ausente' }
-          $tag = "v1.0.4-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
-          $setup = 'installer/CatarinaMidia-1.0.4-Setup-x64.exe'
-          gh release create $tag $zip $setup --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.4 - Windows x64 (homologacao)' --notes 'Instalador Windows e ZIP portatil de homologacao. Instale no PC do ar; feche somente o Midia em todos os PCs antes da atualizacao. Base DADOS preservada, um editor por vez. Compartilhamento de rede configurado manualmente. Auto MAPA inicialmente desligado.'
+          $tag = "v1.0.5-homologacao-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $setup = 'installer/CatarinaMidia-1.0.5-Setup-x64.exe'
+          gh release create $tag $zip $setup --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --prerelease --title 'Catarina Midia 1.0.5 - Windows x64 (homologacao)' --notes 'Instalador Windows e ZIP portatil de homologacao. Instale no PC do ar; feche somente o Midia em todos os PCs antes da atualizacao. Base DADOS preservada, um editor por vez. Compartilhamento de rede configurado manualmente. Auto MAPA inicialmente desligado.'
           if ($LASTEXITCODE -ne 0) { throw 'Publicacao da pre-release falhou' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY --json url,assets
           if ($LASTEXITCODE -ne 0) { throw 'Nao foi possivel verificar a publicacao' }
