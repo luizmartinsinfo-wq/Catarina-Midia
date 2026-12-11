@@ -45,6 +45,7 @@ def main(s):
       if(log.open(QIODevice::WriteOnly|QIODevice::Append))log.write((QDateTime::currentDateTime().toString("yyyy-MM-dd HH:mm:ss.zzz")+" | "+event+"\n").toUtf8());
     }
     QStringList stemFiles(QString token)const{return stemIndex.value(q(mapa::upper(u(token))));}
+    QStringList files(const QString& root)const{if(root==indexedRoot&&catalogReady)return cachedFiles;return {};}
 '''+s[b:]
  # Resolve named audio references from the in-memory scan index, not repeated full-library loops.
  a=s.index('    QString groupCode(');b=s.index('    QMap<QString,int> plannedCounts()',a)
