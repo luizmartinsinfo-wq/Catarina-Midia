@@ -21,14 +21,14 @@ def main(s):
     QList<QDate> autoDates;
     bool autoDraining=false;
     static QString stampFor(const QString& root,const QString& rel,const QFileInfo& info){
-      return QDir::cleanPath(root).toCaseFolded()+"|"+rel.toCaseFolded()+"|"+QString::number(info.size())+"|"+QString::number(info.lastModified().toMSecsSinceEpoch());
+      return root.toCaseFolded()+"|"+rel.toCaseFolded()+"|"+QString::number(info.size())+"|"+QString::number(info.lastModified().toMSecsSinceEpoch());
     }
-    static CatalogSnapshot scanFiles(QString root,QStringList extra){
+    static CatalogSnapshot scanFiles(QString root,QStringList extra,QString prefix){
       CatalogSnapshot result;result.root=root;if(root.isEmpty())return result;
       QDir base(root);if(!base.exists()||!QFileInfo(root).isReadable())return result;
       QStringList dirs;const QStringList categories={"COMERCIAIS","SPOTS","CHAMADAS","VINHETAS","VINHETAS CANTADAS","VINHETAS PROGRAMAS","LOCUÇÕES","LOCUCOES","MÚSICAS","MUSICAS","TRILHAS","HORA CERTA","TTS"};
       for(auto& d:base.entryInfoList(QDir::Dirs|QDir::NoDotAndDotDot|QDir::NoSymLinks,QDir::Name))if(categories.contains(d.fileName(),Qt::CaseInsensitive))dirs<<d.absoluteFilePath();
-      auto take=[&](const QFileInfo& f){if(!QStringList{"mp3","wav","flac","ogg","aac","m4a","wma","opus","aif","aiff","mp2"}.contains(f.suffix().toLower())||!f.isReadable()||f.size()<=0)return;auto rel=base.relativeFilePath(f.absoluteFilePath());if(result.stamps.contains(rel))return;result.files<<rel;result.stamps[rel]=stampFor(root,rel,f);};
+      auto take=[&](const QFileInfo& f){if(!QStringList{"mp3","wav","flac","ogg","aac","m4a","wma","opus","aif","aiff","mp2"}.contains(f.suffix().toLower())||!f.isReadable()||f.size()<=0)return;auto rel=base.relativeFilePath(f.absoluteFilePath());if(result.stamps.contains(rel))return;result.files<<rel;result.stamps[rel]=stampFor(prefix,rel,f);};
       for(auto& f:base.entryInfoList(QDir::Files|QDir::NoSymLinks,QDir::Name))take(f);
       if(dirs.isEmpty()&&QFileInfo(root).fileName().compare("Catarina Automação FM",Qt::CaseInsensitive)!=0)dirs<<root;
       for(auto f:extra)if(!QDir::isAbsolutePath(f)&&f!=".."&&!f.startsWith("../")){auto full=base.absoluteFilePath(f);if(QFileInfo(full).isDir()&&!dirs.contains(full))dirs<<full;}
@@ -57,11 +57,11 @@ def main(s):
       reloadTts();
       if(sourceFolder.isEmpty()){catalogReady=false;return;}
       if(indexedRoot!=sourceFolder)catalogReady=false;
-      if(scanWorker){scanAgain=scanAgain||indexedRoot!=sourceFolder;return;}
-      auto root=sourceFolder;auto extra=settings.value("pastasExtras").toStringList();auto snapshot=std::make_shared<CatalogSnapshot>();
+      if(scanWorker){scanAgain=true;return;}
+      auto root=sourceFolder;auto prefix=portableSetting(root);auto extra=settings.value("pastasExtras").toStringList();auto snapshot=std::make_shared<CatalogSnapshot>();
       auto started=QDateTime::currentMSecsSinceEpoch();scanClock.restart();
       if(!catalogReady)state->setText("Indexando acervo em segundo plano");
-      auto* worker=QThread::create([root,extra,snapshot]{*snapshot=scanFiles(root,extra);});scanWorker=worker;
+      auto* worker=QThread::create([root,extra,prefix,snapshot]{*snapshot=scanFiles(root,extra,prefix);});scanWorker=worker;
       connect(worker,&QThread::finished,this,[this,worker,snapshot,started]{
         scanWorker=nullptr;auto repeat=scanAgain;scanAgain=false;
         if(snapshot->root!=sourceFolder){scan();return;}
@@ -93,7 +93,7 @@ def main(s):
           auto found=stemFiles(q(keyStem));if(found.size()!=1)throw std::runtime_error("Referencia ausente ou ambigua no acervo: "+t);
           auto f=found.front();QFileInfo info(QDir(sourceFolder).filePath(f));
           if(!info.isFile()||!info.isReadable()||info.size()<=0){result.missing.insert(u(QFileInfo(f).fileName()));continue;}
-          auto current=stampFor(sourceFolder,f,info);if(scannedStamps.value(f)!=current&&lengths.contains(f)){lengths.remove(f);result.durationChanged=true;}
+          auto current=stampFor(portableSetting(sourceFolder),f,info);if(scannedStamps.value(f)!=current&&lengths.contains(f)){lengths.remove(f);result.durationChanged=true;}
         }
       }return result;
     }
@@ -142,7 +142,7 @@ def main(s):
     }
 '''+s[b:]
  s=rep(s,'connect(timer,&QTimer::timeout,this,[this]{saveDraft();scan();if(autoPublish->isChecked())publishMap(false);});','connect(timer,&QTimer::timeout,this,[this]{if(autoPublish->isChecked())publishMap(false);else saveDraft();if(!scanWorker&&(!scanClock.isValid()||scanClock.elapsed()>=60000))scan();});')
- s=rep(s,'sourceFolder=f;settings.setValue("acervo",f);cachedFiles.clear();lengths.clear();signatures.clear();','sourceFolder=f;settings.setValue("acervo",f);catalogReady=false;cachedFiles.clear();scannedStamps.clear();stemIndex.clear();lengths.clear();signatures.clear();')
+ s=rep(s,'sourceFolder=f;settings.setValue("acervo",portableSetting(f));cachedFiles.clear();lengths.clear();signatures.clear();','sourceFolder=f;settings.setValue("acervo",portableSetting(f));catalogReady=false;cachedFiles.clear();scannedStamps.clear();stemIndex.clear();lengths.clear();signatures.clear();')
  s=s.replace('Catarina Mídia — 1.0.7 | homologação','Catarina Mídia — 1.0.8 | homologação').replace('CATARINA MÍDIA  1.0.7','CATARINA MÍDIA  1.0.8')
  return s
 edit('src/main.cpp',main)
