@@ -43,7 +43,7 @@ std::vector<std::string> permanent(const std::vector<std::string>& input,Slots& 
 '''+s[at:]
 edit('src/midia5.hpp',core)
 # A direct reference must obey validity even for non-coded spots/vinhetas.
-edit('src/publication.hpp',lambda s:rep(s,'if(n){groups[n.code].push_back(&f);direct[mapa::upper(stem(f.filename))]=&f;}','direct[mapa::upper(stem(f.filename))]=&f;if(n){groups[n.code].push_back(&f);}'))
+# Direct filename eligibility is already implemented by patch 1.0.1; do not reapply.
 def ui(s):
  s=rep(s,'midia5::Slots positions(QDate d,int m)const{','midia5::Slots rawPositions(QDate d,int m)const{')
  s=rep(s,'    void storePositions(QDate d,int m,','''    QDate permanentViewDate;
