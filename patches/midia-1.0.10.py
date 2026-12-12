@@ -65,7 +65,7 @@ def core(s):
   if(strict)for(auto& e:r.entries)if(!e.keep&&(e.reason=="Conflito de anunciante/segmento"||e.reason=="Excesso de duracao"))throw std::runtime_error("Insercao pendente em "+mapa::hour(minute)+": "+e.token+" - "+e.reason+". Redistribua antes de publicar.");''')
  s=s.replace('}else if(!e.code.empty())++position;','}')
  s=rep(s,'struct Options {','struct Options {\n bool allowCompetition=false,allowOverflow=false;')
- s=rep(s,'if(e.keep)for(auto [p,other]:accepted)','if(e.keep&&!opt.allowCompetition)for(auto [p,other]:accepted)')
+ s=rep(s,'if(e.keep&&!e.protect)for(auto [p,other]:accepted)','if(e.keep&&!e.protect&&!opt.allowCompetition)for(auto [p,other]:accepted)')
  s=rep(s,'while(r.actual>lim.seconds){','while(r.actual>lim.seconds&&!opt.allowOverflow){')
  return s
 edit('src/midia2.hpp',core)
