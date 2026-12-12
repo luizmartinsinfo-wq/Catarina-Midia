@@ -7,6 +7,7 @@ def rep(s,a,b):
 def edit(p,fn):
  f=root/p;s=f.read_text(encoding='utf-8');f.write_text(fn(s),encoding='utf-8')
 shutil.copyfile(here/'midia10_ui.inc',root/'src/midia10_ui.inc')
+p=root/'src/midia10_ui.inc';p.write_text(p.read_text(encoding='utf-8').replace('    QString browserFolder','    bool exceptionUsed=false;\n    QString browserFolder',1),encoding='utf-8')
 def main(s):
  a=s.index('    void refreshLibrary(){');b=s.index('    QString groupCode(',a);s=s[:a]+s[b:]
  a=s.index('    void preview(){');b=s.index('\n',a);s=s[:a]+s[b:]
@@ -27,9 +28,14 @@ def main(s):
  s=s.replace('background:#80552c;color:white','background:#956c50;color:white')
  s=s.replace('QColor("#efb64f")','QColor("#fff0bd")').replace('QColor("#754343")','QColor("#fce0de")').replace('QColor("#6c5238")','QColor("#fff3d2")')
  s=s.replace('p->setPen(mode==1?QColor("#201c15"):mode?Qt::white:o.palette.color(QPalette::Text));','p->setPen(mode==2?QColor("#a83232"):QColor("#302c3b"));')
- s=rep(s,'auto status=publishDay(currentDate,dir,catalog());','auto status=publishDay(currentDate,dir,catalog(),local);if(!local)autoVersions[currentDate]=autoVersion(currentDate);')
+ s=rep(s,'QString publishDay(QDate day,const QString& dir,const std::vector<mapa::Audio>& audio,bool local=false)','QString publishDay(QDate day,const QString& dir,const std::vector<mapa::Audio>& audio,bool local=false,bool allowException=false)')
+ s=rep(s,'int cutoff,const std::vector<Block>& old){\n      // A disconnected root','int cutoff,const std::vector<Block>& old,bool allowException=false){\n      // A disconnected root')
+ s=rep(s,'publishWithPermanent(day,input,audio,cutoff,old);auto check=','publishWithPermanent(day,input,audio,cutoff,old,allowException);auto check=')
+ s=rep(s,'verifiedDay(day,input,audio,cutoff,old);','verifiedDay(day,input,audio,cutoff,old,allowException);')
+ s=rep(s,'auto status=publishDay(currentDate,dir,catalog());','exceptionUsed=false;auto status=publishDay(currentDate,dir,catalog(),local,true);if(!local&&!exceptionUsed)autoVersions[currentDate]=autoVersion(currentDate);else autoVersions.remove(currentDate);')
+ s=rep(s,'auto bytes=q(result.txt).toUtf8();','if(allowException&&exceptionUsed&&!local&&(day<QDate::currentDate()||(day==QDate::currentDate()&&cutoff!=minute(QTime::currentTime()))))throw std::runtime_error("Horario mudou durante a confirmacao; publique novamente.");auto bytes=q(result.txt).toUtf8();')
  s=rep(s,'if(different){queueDurations();','if(different){++catalogVersion;autoVersions.clear();queueDurations();')
- s=rep(s,'if(found==ttsEntries)return;','if(found==ttsEntries)return;++catalogVersion;autoVersions.clear();')
+ s=s.replace('if(found==ttsEntries)return;','if(found==ttsEntries)return;++catalogVersion;autoVersions.clear();')
  s=rep(s,'auto status=publishDay(day,destination,catalog());perfLog','auto signature=autoVersion(day);if(autoVersions.value(day)!=signature){auto status=publishDay(day,destination,catalog());autoVersions[day]=autoVersion(day);perfLog')
  s=rep(s,'perfLog("AUTO "+iso(day)+" | "+status);}catch','perfLog("AUTO "+iso(day)+" | "+status);}}catch')
  s=rep(s,'QFile existing(file);bool same=existing.open(QIODevice::ReadOnly)&&existing.readAll()==bytes;existing.close();if(!same&&!write(file,bytes))','QFile existing(file);bool had=existing.open(QIODevice::ReadOnly);if(QFileInfo::exists(file)&&!had)throw std::runtime_error("MAPA anterior nao legivel");auto prior=had?existing.readAll():QByteArray();bool same=had&&prior==bytes;existing.close();if(!same&&!local&&had)backupPublication(day,prior);if(!same&&!write(file,bytes))')
@@ -44,6 +50,7 @@ def main(s):
  return s
 edit('src/main.cpp',main)
 def ui2(s):
+ s=s.replace('if(found==ttsEntries)return;','if(found==ttsEntries)return;++catalogVersion;autoVersions.clear();')
  a=s.index('    void previewBlock(');b=s.index('\n',a);s=s[:a]+'    void previewBlock(int i,int r){auto f=selectedFile(i,r);if(f.isEmpty()){warn("Nenhum áudio elegível para pré-escuta.");return;}if(f==cuePath&&player.playbackState()==QMediaPlayer::PlayingState)cueStop();else cueSelect(f,true);}'+s[b:]
  s=rep(s,'defaultLimit.size()==2','defaultLimit.size()>=2')
  s=rep(s,'{defaultLimit[1].toInt(),defaultLimit[0].toInt()}','{defaultLimit[1].toInt()+defaultLimit.value(2).toInt(),defaultLimit[0].toInt()}')
@@ -57,16 +64,47 @@ def core(s):
  s=rep(s,'if(details)(*details)[minute]=r;','''if(details)(*details)[minute]=r;
   if(strict)for(auto& e:r.entries)if(!e.keep&&(e.reason=="Conflito de anunciante/segmento"||e.reason=="Excesso de duracao"))throw std::runtime_error("Insercao pendente em "+mapa::hour(minute)+": "+e.token+" - "+e.reason+". Redistribua antes de publicar.");''')
  s=s.replace('}else if(!e.code.empty())++position;','}')
+ s=rep(s,'struct Options {','struct Options {\n bool allowCompetition=false,allowOverflow=false;')
+ s=rep(s,'if(e.keep)for(auto [p,other]:accepted)','if(e.keep&&!opt.allowCompetition)for(auto [p,other]:accepted)')
+ s=rep(s,'while(r.actual>lim.seconds){','while(r.actual>lim.seconds&&!opt.allowOverflow){')
  return s
 edit('src/midia2.hpp',core)
 def rules(s):
- s=rep(s,'return midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old);','''auto out=midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old,nullptr,true);
-      std::map<std::string,int> expected;for(auto& b:input)if(b.minuteOfDay>cutoff&&!closed(day,b.minuteOfDay))for(auto& t:maker::gradeTokens(b.codes)){auto code=u(groupCode(q(t)));auto it=opt.companies.find(code);if(it==opt.companies.end())continue;const auto& c=it->second;auto d=u(iso(day));if(c.enabled&&(c.start.empty()||d>=c.start)&&(c.end.empty()||d<=c.end)&&(c.days&(1u<<(day.dayOfWeek()-1))))++expected[code];}
-      for(auto& [c,n]:expected)if(out.counts[c]<n)throw std::runtime_error("Insercoes contratadas pendentes: "+c+" ("+std::to_string(n-out.counts[c])+"). Redistribua ou corrija a vigencia/arquivo; MAPA anterior preservado.");
-      return out;''')
+ s=rep(s,'int cutoff,const std::vector<Block>& old){\n      auto opt=options(day);','int cutoff,const std::vector<Block>& old,bool allowException=false){\n      auto opt=options(day);')
+ s=rep(s,'return midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old);',r'''std::map<std::string,int> expected;
+      for(auto& b:input)if(b.minuteOfDay>cutoff&&!closed(day,b.minuteOfDay))for(auto& t:maker::gradeTokens(b.codes)){
+        auto code=u(groupCode(q(t)));auto it=opt.companies.find(code);if(it==opt.companies.end())continue;const auto& c=it->second;auto d=u(iso(day));
+        if(c.enabled&&(c.start.empty()||d>=c.start)&&(c.end.empty()||d<=c.end)&&(c.days&(1u<<(day.dayOfWeek()-1))))++expected[code];
+      }
+      auto missing=[&](const midia::Result& result){QStringList list;for(auto& [c,n]:expected){auto it=result.counts.find(c);int actual=it==result.counts.end()?0:it->second;if(actual<n)list<<q(c)+" • "+QString::number(n-actual)+" inserção(ões)";}return list;};
+      QString reason;
+      try{auto out=midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old,nullptr,true);auto lost=missing(out);if(lost.isEmpty())return out;reason="Inserções contratadas pendentes:\n"+lost.join('\n');}
+      catch(const std::exception& e){reason=QString::fromUtf8(e.what());if(!reason.startsWith("Insercao pendente em "))throw;}
+      if(!allowException)throw std::runtime_error(u(reason+"\nRedistribua ou corrija antes de publicar; MAPA anterior preservado."));
+      // A manual exception is scoped to this date and this exact candidate. No
+      // fixed position, unavailable media, validity, historical cutoff or atomic
+      // write protection is bypassed.
+      auto ordinary=midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old,nullptr,false);
+      auto lost=missing(ordinary);std::map<int,midia2::BlockResult> details;
+      midia2::publish(input,audio,gaps,commands,u(iso(day)),opt,cutoff,old,&details,false);
+      QStringList issues;for(auto& [m,p]:details)for(auto& e:p.entries)if(!e.keep)issues<<q(mapa::hour(m))+" • "+q(e.token)+" — "+q(e.reason);
+      auto relaxed=opt;relaxed.allowCompetition=true;relaxed.allowOverflow=true;midia::Result retained;bool canRetain=false;
+      try{retained=midia2::publish(input,audio,gaps,commands,u(iso(day)),relaxed,cutoff,old,nullptr,false);canRetain=missing(retained).isEmpty()&&retained.skipped<=ordinary.skipped&&retained.txt!=ordinary.txt;}catch(...){}
+      QDialog d(this);d.setWindowTitle("Publicação excepcional • "+day.toString("dd/MM/yyyy"));d.resize(690,490);auto* l=new QVBoxLayout(&d);
+      auto* header=new QLabel("O MAPA tem pendências. Escolha a exceção somente se precisar publicar agora.");header->setWordWrap(true);l->addWidget(header);
+      auto* text=new QPlainTextEdit(reason+"\n\n"+issues.join('\n')+"\n\nInserções de contratos ativos não atendidas na opção de descarte:\n"+(lost.isEmpty()?QString("Nenhuma identificada"):lost.join('\n'))+"\nTotal de itens omitidos na opção de descarte: "+QString::number(ordinary.skipped));text->setReadOnly(true);l->addWidget(text);
+      auto* mode=new QComboBox;mode->addItem("Aceitar descartes indicados nesta publicação",0);if(canRetain){mode->insertItem(0,"Manter inserções, aceitando concorrência / excesso de duração",1);mode->setCurrentIndex(0);}l->addWidget(mode);
+      auto* confirm=new QCheckBox("Concordo com a exceção acima somente para esta publicação.");l->addWidget(confirm);
+      auto* why=new QLineEdit;why->setPlaceholderText("Motivo (opcional)");l->addWidget(why);
+      auto* b=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);b->button(QDialogButtonBox::Ok)->setText("Publicar com exceção");b->button(QDialogButtonBox::Ok)->setEnabled(false);l->addWidget(b);connect(confirm,&QCheckBox::toggled,b->button(QDialogButtonBox::Ok),&QPushButton::setEnabled);connect(mode,qOverload<int>(&QComboBox::currentIndexChanged),&d,[=](int){confirm->setChecked(false);});connect(b,&QDialogButtonBox::accepted,&d,&QDialog::accept);connect(b,&QDialogButtonBox::rejected,&d,&QDialog::reject);
+      bool wasBusy=periodBusy;periodBusy=true;auto decision=d.exec();periodBusy=wasBusy;
+      if(decision!=QDialog::Accepted||!confirm->isChecked())throw std::runtime_error("Publicacao excepcional cancelada; MAPA anterior preservado");
+      bool keep=mode->currentData().toInt()==1;exceptionUsed=true;autoPublish->setChecked(false);autoDates.clear();autoVersions.remove(day);
+      perfLog("EXCECAO AUTORIZADA "+iso(day)+" | "+(keep?QString("manter insercoes; concorrencia/duracao"):QString("aceitar descartes"))+" | "+reason.replace('\n',' ')+" | "+issues.join(" / ")+" | motivo "+why->text().simplified());
+      return keep?retained:ordinary;''')
  return s
 edit('src/midia5_ui.inc',rules)
 edit('CMakeLists.txt',lambda s:s.replace('VERSION 1.0.9','VERSION 1.0.10'))
 p=root/'LEIA_PRIMEIRO.txt';s=p.read_text(encoding='utf-8').replace('CATARINA MÍDIA 1.0.9 - HOMOLOGAÇÃO','CATARINA MÍDIA 1.0.10 - HOMOLOGAÇÃO')
-s+='\n1.0.10: interface clara violeta; pré-escuta independente; pastas e pesquisa normalizada; menus do acervo; renovação e alertas; calendário, histórico e restauração como rascunho; distribuição inteligente com simulação por data ou período; limites e tolerância; publicação bloqueada se perder inserções ativas ou omitir por concorrência/duração. O otimizador conserva todos os tokens e não publica sozinho. Conflitos sem solução exigem revisão. A otimização é limitada e pode não encontrar uma solução existente; datas futuras com FIXOS requerem revisão individual. Confira metas, vigências e arquivos. Teste no notebook antes de publicar na rádio.\n'
+s+='\n1.0.10: interface clara violeta; pré-escuta independente; pastas e pesquisa normalizada; menus do acervo; renovação e alertas; calendário, histórico e restauração como rascunho; distribuição inteligente com simulação por data ou período; limites e tolerância; publicação bloqueada se perder inserções ativas ou omitir por concorrência/duração. O otimizador conserva todos os tokens e não publica sozinho. Conflitos sem solução exigem revisão ou exceção manual por data, com caixa de consentimento, registro e Auto MAPA desligado. O modo de manter inserções pode flexibilizar concorrência/duração quando possível, sem liberar FIXOS ou vigências. A otimização é limitada e pode não encontrar uma solução existente; datas futuras com FIXOS requerem revisão individual. Confira metas, vigências e arquivos. Teste no notebook antes de publicar na rádio.\n'
 p.write_text(s,encoding='utf-8')
