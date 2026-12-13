@@ -67,7 +67,7 @@ def ui2(s):
  s=rep(s,'QString modelPath(QDate d)const{return','QString modelPath(QDate d)const{if(master19())return masterPath19();return')
  # Only the master pin namespace is used after migration. No old weekday locks.
  s=rep(s,'QStringList pinList(QDate d,int m)const{return','QStringList pinList(QDate d,int m)const{if(master19())return settings.value("fixos/mestre/"+QString::number(m)).toStringList();return')
- s=rep(s,'int m=blocks[i].minuteOfDay;auto v=pinList(currentDate,m);','''int m=blocks[i].minuteOfDay;if(managedPin14(currentDate,m,t)){settings.setValue(simpleSuspendKey14(currentDate,m),true);autoVersions.clear();changed();render();return;}auto v=pinList(currentDate,m);''')
+ s=rep(s,'int m=blocks[i].minuteOfDay;for(auto& [p,v]:positions(currentDate,m))','''int m=blocks[i].minuteOfDay;if(managedPin14(currentDate,m,t)){settings.setValue(simpleSuspendKey14(currentDate,m),true);autoVersions.clear();changed();render();return;}for(auto& [p,v]:positions(currentDate,m))''')
  s=rep(s,'settings.setValue("fixos/data/"+iso(currentDate)+"/"+QString::number(m),v);','settings.setValue(master19()?"fixos/mestre/"+QString::number(m):"fixos/data/"+iso(currentDate)+"/"+QString::number(m),v);')
  # Ensure legacy FIXO rules cannot leak into the single master options.
  s=rep(s,'return o;\n    }','''if(master19()){o.positions.clear();o.pinned.clear();for(auto& b:blocks){int m=b.minuteOfDay;for(auto c:pinList(day,m))o.pinned[m].insert(u(c));}}
