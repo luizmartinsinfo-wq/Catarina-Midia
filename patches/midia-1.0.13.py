@@ -39,7 +39,7 @@ def rules(s):
  s=rep(s,'if((frequency==6)!=(pass==1))continue;','bool last=rule.value("positionMode").toString()=="last"&&frequency!=6;int stage=frequency==6?2:last?1:0;if(stage!=pass)continue;')
  s=rep(s,'else if(rule.value("automatic").toBool())changedTokens=midia5::permanent','''else if(last){auto seq=ruleSequence(rule,day,m,n);if(ends.contains(m)&&ends[m]!=seq)throw std::runtime_error("Duas regras diferentes para o final");changedTokens=midia5::placeLast(t,anchors,seq,[this](const auto& a,const auto& b){return matchPermanent(a,b);});ends[m]=seq;}
             else if(rule.value("automatic").toBool())changedTokens=midia5::permanent''')
- a=s.index('      if(result.issues.isEmpty()&&(!permanentOnly||result.applied>0))try{');b=s.index('      return result;',a)
+ a=s.index('      if(validate&&result.issues.isEmpty()&&(!permanentOnly||result.applied>0))try{');b=s.index('      return result;',a)
  s=s[:a]+r'''      for(auto& b:trial){auto t=maker::gradeTokens(b.codes);int m=b.minuteOfDay;if(m<=cutoff||closed(day,m))continue;if(ends.contains(m)){auto seq=ends[m];int start=int(t.size())-int(seq.size());bool ok=start>=0;for(int j=0;ok&&j<int(seq.size());++j)if(!matchPermanent(t[start+j],seq[j]))ok=false;if(!ok){result.issues<<q(mapa::hour(m))+" • sequência final deslocada";continue;}for(int j=0;j<int(seq.size());++j)result.tail[m][start+j]=t[start+j];}}
       // Draft structure must be editable even when a duration or commercial
       // is not yet known. The exporter still performs its strict validation.
