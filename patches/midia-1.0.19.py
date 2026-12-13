@@ -124,3 +124,42 @@ edit('src/midia5_ui.inc',rules)
 edit('src/midia10_ui.inc',lambda s:s.replace('stampFile(draft(day))+"|"+stampFile(modelPath(day))','(master19()?stampFile(masterPath19()):stampFile(draft(day))+"|"+stampFile(modelPath(day)))').replace('button(row,"Simular otimização",[&]{d.accept();optimizeCenter();});','if(!master19())button(row,"Simular otimização",[&]{d.accept();optimizeCenter();});'))
 edit('CMakeLists.txt',lambda s:s.replace('VERSION 1.0.18','VERSION 1.0.19'))
 edit('LEIA_PRIMEIRO.txt',lambda s:s.replace('CATARINA MÍDIA 1.0.18 - HOMOLOGAÇÃO','CATARINA MÍDIA 1.0.19 - HOMOLOGAÇÃO')+'\n1.0.19: HORARIOS.txt como base única após migração confirmada; antigos modelos e rascunhos preservados, inativos. Exportação por data/período, exceções e vigências aplicadas na cópia diária. Exclusão de item padrão suspende o padrão daquele intervalo; posições manuais mantidas. Não modifica a Automação.\n')
+
+
+# Revert the unbracketed-name experiment. Restore the exact-name grammar and
+# repair ONLY complete known edge-jingle sequences, never isolated words.
+def repair19(s):
+ helper=r'''    void repairEdgeFragments19(std::vector<Block>& rows)const{
+      auto o=standard14();
+      for(auto& b:rows){
+        auto ts=maker::gradeTokens(b.codes);std::vector<std::string> result;
+        auto isNumber=[](const std::string& t){return t.size()==2&&std::all_of(t.begin(),t.end(),[](char c){return c>='0'&&c<='9';});};
+        auto hasCode=[&](QString c){return !c.isEmpty()&&std::any_of(ts.begin(),ts.end(),[&](auto& t){return q(t).compare(c,Qt::CaseInsensitive)==0;});};
+        auto equal=[&](size_t i,const char* w){return i<ts.size()&&mapa::upper(ts[i])==w;};
+        bool changed=false;
+        for(size_t i=0;i<ts.size();){
+          bool open=i+3<ts.size()&&equal(i,"ABRE")&&equal(i+1,"APOIO")&&equal(i+2,"CULTURAL")&&isNumber(ts[i+3]);
+          bool close=i+4<ts.size()&&equal(i,"FECHA")&&equal(i+1,"APOIO")&&equal(i+2,"CULTURAL")&&equal(i+3,"SAIDA")&&isNumber(ts[i+4]);
+          if(!open&&!close){result.push_back(ts[i++]);continue;}
+          size_t count=open?4:5;std::string name;for(size_t k=0;k<count;++k){if(k)name+=" ";name+=ts[i+k];}
+          auto code=o.value(open?"first":"last").toString();if(code.isEmpty())code=open?"ABREAPOIOS":"FECHAAPOIOS";
+          // The selected edge code already supplies this jingle: discard only
+          // the duplicated broken name. Without a code, keep the original name
+          // as a single exact-file reference instead of losing the insertion.
+          if(!hasCode(code))result.push_back("["+name+"]");
+          i+=count;changed=true;
+        }
+        if(changed)b.codes=mapa::join(result);
+      }
+    }
+'''
+ s=rep(s,'    ExportCheck verifyExport(',helper+'    ExportCheck verifyExport(')
+ s=rep(s,'auto bytes=q(exportEdgeNames18(result.txt,cutoff)).toUtf8();','auto bytes=q(result.txt).toUtf8();')
+ s=rep(s,'blocks=std::move(staged);sourceFile=o.value("source").toString();','repairEdgeFragments19(staged);blocks=std::move(staged);sourceFile=o.value("source").toString();')
+ s=rep(s,'blocks=readMaster19(d);sourceFile=masterPath19();','blocks=readMaster19(d);repairEdgeFragments19(blocks);sourceFile=masterPath19();')
+ s=rep(s,'auto input=readSavedDay(day);','auto input=readSavedDay(day);repairEdgeFragments19(input);')
+ # Prevent old experiment from persisting in the editor or new master.
+ s=rep(s,'blocks=std::move(r.blocks);sourceFile=f;','repairEdgeFragments19(r.blocks);blocks=std::move(r.blocks);sourceFile=f;')
+ return s
+edit('src/main.cpp',repair19)
+edit('LEIA_PRIMEIRO.txt',lambda s:s+'\nRevisão 1.0.19: restaura colchetes na exportação e corrige sequências completas ABRE APOIO CULTURAL NN / FECHA APOIO CULTURAL SAIDA NN fragmentadas pelo teste anterior. Se o código de rodízio da borda já existe, remove a duplicata; caso contrário preserva o nome inteiro. Nunca remove palavras isoladas. MAPAs anteriores não são alterados automaticamente.\n')
