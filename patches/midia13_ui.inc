@@ -37,7 +37,7 @@
     void completeMap13(){
       if(!catalogReady||currentDate<QDate::currentDate()||blocks.empty()){warn("Selecione hoje ou uma data futura, cadastre os horários e aguarde o acervo.");return;}
       QDialog d(this);d.setWindowTitle("Gerar MAPA completo • "+currentDate.toString("dd/MM/yyyy"));d.resize(760,570);auto* l=new QVBoxLayout(&d);auto* note=new QLabel("Primeiro as regras de vinhetas, sinais e Hora Certa; depois a distribuição por código. As inserções existentes são preservadas. Metas são totais por dia da semana, não por bloco.");note->setWordWrap(true);l->addWidget(note);
-      auto* rulesCheck=new QCheckBox("Aplicar regras dos intervalos (abertura, encerramento, TTS e vinhetas)");rulesCheck->setChecked(true);l->addWidget(rulesCheck);
+      auto* rulesCheck=new QCheckBox("Aplicar regras dos intervalos (abertura, encerramento, TTS e vinhetas)");rulesCheck->setChecked(true);l->addWidget(rulesCheck);auto* rotateCheck=new QCheckBox("Rodízio de posições dos anunciantes (manter horários)");rotateCheck->setChecked(localSettings.value("rodizio/posicoes",true).toBool());l->addWidget(rotateCheck);
       auto* find=new QLineEdit;find->setPlaceholderText("Pesquisar código ou anunciante...");l->addWidget(find);auto goals=goals13();auto* table=new QTableWidget(goals.size(),3);table->setHorizontalHeaderLabels({"Código","Áudio / anunciante","Inserções por dia"});table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);table->setEditTriggers(QAbstractItemView::NoEditTriggers);l->addWidget(table,1);QList<QSpinBox*> spins;for(int i=0;i<goals.size();++i){auto g=goals[i];table->setItem(i,0,new QTableWidgetItem(g.code));table->setItem(i,1,new QTableWidgetItem(g.label));auto* n=new QSpinBox;n->setRange(0,999);n->setValue(g.goal);table->setCellWidget(i,2,n);spins<<n;}
       connect(find,&QLineEdit::textChanged,&d,[&](QString q){for(int i=0;i<goals.size();++i)table->setRowHidden(i,searchRank(normalized(goals[i].code+" "+goals[i].label),q)<0);});
       auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);buttons->button(QDialogButtonBox::Ok)->setText("Simular MAPA");l->addWidget(buttons);connect(buttons,&QDialogButtonBox::accepted,&d,&QDialog::accept);connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);if(d.exec()!=QDialog::Accepted)return;for(int i=0;i<goals.size();++i)goals[i].goal=spins[i]->value();
@@ -64,14 +64,15 @@
         if(placed<need)pending<<g.code+" • "+g.label+" — "+QString::number(need-placed)+" inserção(ões) sem espaço elegível";
       }
       progress.close();
+      int rotated=rotateCheck->isChecked()?rotatePositions13(day,plan,previousDraft13(day),audio):0;
       // Validate full-day resolution, including the daily rotation and all fixed positions.
       try{auto finalOpt=opt;for(auto& block:plan.blocks){auto t=tokens(block);for(auto& [p,v]:tailAnchors13(day,t)){finalOpt.positions[block.minuteOfDay][p]=v;finalOpt.pinned[block.minuteOfDay].insert(u(groupCode(q(v))));}}
         auto result=midia2::publish(plan.blocks,audio,gaps,commands,u(iso(day)),finalOpt,cutoff);std::map<std::string,int> planned;
         for(auto& block:plan.blocks)if(block.minuteOfDay>cutoff&&!closed(day,block.minuteOfDay))for(auto& t:tokens(block))if(!commands.contains(mapa::upper(t)))++planned[u(groupCode(q(t)))];for(auto& [c,n]:planned)if(result.counts[c]<n)pending<<q(c)+" • "+QString::number(n-result.counts[c])+" inserção(ões) futuras não elegíveis na conferência final";if(result.skipped)pending<<QString::number(result.skipped)+" item(ns) não elegíveis na simulação de publicação; confira antes de publicar.";
       }catch(const std::exception& e){pending<<QString("Conferência final: ")+QString::fromUtf8(e.what());}
-      QDialog review(this);review.setWindowTitle("Resultado da geração");review.resize(690,480);auto* rl=new QVBoxLayout(&review);auto* summary=new QLabel(QString("%1 regras aplicadas • %2 novas inserções • %3 pendências").arg(plan.applied).arg(added).arg(pending.size()));rl->addWidget(summary);auto* report=new QPlainTextEdit(pending.isEmpty()?"Sem pendências identificadas. Revise e publique quando desejar.":pending.join('\n'));report->setReadOnly(true);rl->addWidget(report);auto* consent=new QCheckBox("Salvar rascunho mesmo com pendências (não publicar)");consent->setVisible(!pending.isEmpty());rl->addWidget(consent);auto* rb=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);rb->button(QDialogButtonBox::Save)->setText("Aplicar ao MAPA");rb->button(QDialogButtonBox::Save)->setEnabled(pending.isEmpty());rl->addWidget(rb);connect(consent,&QCheckBox::toggled,rb->button(QDialogButtonBox::Save),&QPushButton::setEnabled);connect(rb,&QDialogButtonBox::accepted,&review,&QDialog::accept);connect(rb,&QDialogButtonBox::rejected,&review,&QDialog::reject);if(review.exec()!=QDialog::Accepted)return;
+      QDialog review(this);review.setWindowTitle("Resultado da geração");review.resize(690,480);auto* rl=new QVBoxLayout(&review);auto* summary=new QLabel(QString("%1 regras aplicadas • %2 novas inserções • %3 pendências • %4 blocos em rodízio").arg(plan.applied).arg(added).arg(pending.size()).arg(rotated));rl->addWidget(summary);auto* report=new QPlainTextEdit(pending.isEmpty()?"Sem pendências identificadas. Revise e publique quando desejar.":pending.join('\n'));report->setReadOnly(true);rl->addWidget(report);auto* consent=new QCheckBox("Salvar rascunho mesmo com pendências (não publicar)");consent->setVisible(!pending.isEmpty());rl->addWidget(consent);auto* rb=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);rb->button(QDialogButtonBox::Save)->setText("Aplicar ao MAPA");rb->button(QDialogButtonBox::Save)->setEnabled(pending.isEmpty());rl->addWidget(rb);connect(consent,&QCheckBox::toggled,rb->button(QDialogButtonBox::Save),&QPushButton::setEnabled);connect(rb,&QDialogButtonBox::accepted,&review,&QDialog::accept);connect(rb,&QDialogButtonBox::rejected,&review,&QDialog::reject);if(review.exec()!=QDialog::Accepted)return;
       if(day<QDate::currentDate()||(day==QDate::currentDate()&&cutoff!=minute(QTime::currentTime()))){warn("O horário mudou durante a simulação. Gere novamente para preservar os blocos passados.");return;}
-      if(!saveDraft()||!saveGenerated(day,plan,"GERAÇÃO COMPLETA • "+iso(day))){warn("Falha ao salvar o rascunho.");return;}for(auto g:goals)settings.setValue("metas/"+QString::number(day.dayOfWeek())+"/"+g.code,g.goal);settings.sync();blocks=std::move(plan.blocks);sourceFile="GERAÇÃO COMPLETA • "+iso(day);dirty=false;autoVersions.clear();refreshPermanentView();render();state->setText(QString("%1 novas inserções • %2 pendências • rascunho salvo").arg(added).arg(pending.size()));
+      if(!saveDraft()||!saveGenerated(day,plan,"GERAÇÃO COMPLETA • "+iso(day))){warn("Falha ao salvar o rascunho.");return;}localSettings.setValue("rodizio/posicoes",rotateCheck->isChecked());for(auto g:goals)settings.setValue("metas/"+QString::number(day.dayOfWeek())+"/"+g.code,g.goal);settings.sync();blocks=std::move(plan.blocks);sourceFile="GERAÇÃO COMPLETA • "+iso(day);dirty=false;autoVersions.clear();refreshPermanentView();render();state->setText(QString("%1 novas inserções • %2 pendências • rascunho salvo").arg(added).arg(pending.size()));
     }
 
     QString suspendKey13(QDate day,int m)const{return "regrasIntervalosSuspensas/"+iso(day)+"/"+QString::number(m);}
@@ -121,3 +122,38 @@
       if(!saveGenerated(day,trial,"EDIÇÃO EM MASSA • "+iso(day))){for(auto it=prior.cbegin();it!=prior.cend();++it){if(it.value().isValid())settings.setValue(it.key(),it.value());else settings.remove(it.key());}settings.sync();warn("Falha ao salvar. MAPA publicado não foi alterado.");return;}
       blocks=std::move(trial.blocks);sourceFile="EDIÇÃO EM MASSA • "+iso(day);dirty=false;autoVersions.clear();refreshPermanentView();render();state->setText(QString("%1 itens alterados • rascunho salvo; confira as metas e publique").arg(changedItems));
     }
+
+    // Compare the same interval on consecutive calendar days, not the last
+    // execution of this routine. A saved daily draft is never shuffled on open.
+    int rotatePositions13(QDate day,RuleGeneration& plan,const std::vector<Block>& previous,const std::vector<mapa::Audio>& audio){
+      if(day<QDate::currentDate())return 0;int changedBlocks=0;
+      int cutoff=day==QDate::currentDate()?minute(QTime::currentTime()):-1;
+      auto optionsBase=options(day);
+      auto identity=[&](const std::string& t){auto code=u(groupCode(q(t)));auto it=optionsBase.companies.find(code);return it!=optionsBase.companies.end()&&!it->second.name.empty()?it->second.name:code;};
+      for(auto& block:plan.blocks){
+        int m=block.minuteOfDay;if(m<=cutoff||closed(day,m)||settings.value(suspendKey13(day,m)).toBool())continue;
+        auto original=maker::gradeTokens(block.codes);
+        auto anchors=plan.fixed.contains(m)?plan.fixed.at(m):rawPositions(day,m);
+        auto tail=tailAnchors13(day,original);for(auto& [i,t]:tail)anchors[i]=t;
+        auto local=optionsBase;local.positions.clear();local.positions[m]=anchors;for(auto& [i,t]:anchors)local.pinned[m].insert(u(groupCode(q(t))));
+        auto pins=pinList(day,m);std::vector<int> free;std::vector<std::string> pool;
+        for(int i=0;i<int(original.size());++i){auto& t=original[i];auto c=groupCode(q(t));if(anchors.contains(i)||midia2::protectedToken(t)||commands.contains(mapa::upper(t))||pins.contains(c)||pins.contains(q(t).toUpper()))continue;if(!commercialForSeparator(t)&&!local.companies.contains(u(c)))continue;free.push_back(i);pool.push_back(t);}
+        if(free.size()<2)continue;
+        auto prior=std::find_if(previous.begin(),previous.end(),[&](const auto& x){return x.minuteOfDay==m;});
+        auto prev=prior==previous.end()?std::vector<std::string>{}:maker::gradeTokens(prior->codes);
+        auto cost=[&](const std::vector<std::string>& t){int same=0;for(int i:free)if(i<int(prev.size())&&identity(t[i])==identity(prev[i]))++same;return same;};
+        auto check=[&](const std::vector<std::string>& t,midia::Result& result)->bool{if(!midia5::matches(t,anchors))return false;auto candidate=block;candidate.codes=mapa::join(t);std::map<int,midia2::BlockResult> details;try{result=midia2::publish({candidate},audio,gaps,commands,u(iso(day)),local,-1,{},&details);if(details.contains(m)&&details.at(m).conflict)return false;return true;}catch(...){return false;}};
+        midia::Result baseline;if(!check(original,baseline))continue;
+        auto best=original;int bestCost=prev.empty()?int(free.size())+1:cost(original);
+        // Sorting first makes the date seed deterministic across equivalent
+        // input permutations. Try rotations and individual swaps for constraints.
+        std::stable_sort(pool.begin(),pool.end(),[&](const auto& a,const auto& b){auto x=identity(a),y=identity(b);return x==y?a<b:x<y;});
+        auto consider=[&](const std::vector<std::string>& t){int c=cost(t);if(c>=bestCost||t==best)return;midia::Result result;if(!check(t,result)||result.skipped!=baseline.skipped||result.insertions!=baseline.insertions||result.counts!=baseline.counts)return;best=t;bestCost=c;};
+        int start=int((day.toJulianDay()+m)%pool.size());
+        for(int k=0;k<int(pool.size());++k){auto t=original;int shift=(start+k)%int(pool.size());for(int j=0;j<int(free.size());++j)t[free[j]]=pool[(j+shift)%pool.size()];consider(t);if(bestCost==0)break;}
+        if(bestCost>0&&!prev.empty()){int attempts=0;for(int a=0;a<int(free.size())&&attempts<100;++a)for(int b=a+1;b<int(free.size())&&attempts<100;++b){auto t=best;std::swap(t[free[a]],t[free[b]]);++attempts;consider(t);}}
+        if(best!=original){block.codes=mapa::join(best);++changedBlocks;}
+      }
+      return changedBlocks;
+    }
+    std::vector<Block> previousDraft13(QDate day){auto prev=day.addDays(-1);return QFileInfo::exists(draft(prev))?readSavedDay(prev):std::vector<Block>{};}
