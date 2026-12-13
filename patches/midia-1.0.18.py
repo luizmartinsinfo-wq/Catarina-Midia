@@ -87,3 +87,42 @@ edit('tests/midia2_test.cpp',tests)
 edit('src/main.cpp',lambda s:s.replace('Catarina Mídia — 1.0.17 | homologação','Catarina Mídia — 1.0.18 | homologação').replace('CATARINA MÍDIA  1.0.17','CATARINA MÍDIA  1.0.18'))
 edit('CMakeLists.txt',lambda s:s.replace('VERSION 1.0.17','VERSION 1.0.18'))
 edit('LEIA_PRIMEIRO.txt',lambda s:s.replace('CATARINA MÍDIA 1.0.17 - HOMOLOGAÇÃO','CATARINA MÍDIA 1.0.18 - HOMOLOGAÇÃO')+'\n1.0.18: distribuição por anunciante prioriza 07–19, com alternativa 08–18 ou faixa contratada. Espaçamento antes da ocupação comercial, horários externos somente como fallback permitido. Redistribuição opcional por código, preserva passado, FIXOS e inserções existentes. Revisão antes de aplicar; não publica automaticamente.\n')
+
+
+# Compatibility experiment: only strip the outer delimiters of the two
+# standard edge jingles, after normal validation, on future MAPA lines.
+def export_edges(s):
+ anchor='    ExportCheck verifyExport('
+ helper=r'''    std::string exportEdgeNames18(const std::string& txt,int cutoff)const{
+      if(!simple14())return txt;
+      auto o=standard14();auto first=o.value("first").toString(),last=o.value("last").toString();
+      std::string out;std::size_t start=0;
+      while(start<txt.size()){
+        auto end=txt.find('\n',start);if(end==std::string::npos)end=txt.size();
+        auto original=txt.substr(start,end-start);auto line=original;bool cr=!line.empty()&&line.back()=='\r';if(cr)line.pop_back();
+        size_t p=!line.empty()&&line[0]=='!'?1:0;
+        if(line.size()>=p+6&&line[0]!='#'&&line[p+2]==':'&&line[p]>='0'&&line[p]<='9'&&line[p+1]>='0'&&line[p+1]<='9'&&line[p+3]>='0'&&line[p+3]<='9'&&line[p+4]>='0'&&line[p+4]<='9'){
+          int m=std::stoi(line.substr(p,2))*60+std::stoi(line.substr(p+3,2));
+          if(m>cutoff){
+            auto raw=line.substr(p+6);auto mark=raw.find(" # PROGRAMA: ");std::string suffix;if(mark!=std::string::npos){suffix=raw.substr(mark);raw.resize(mark);}
+            auto tokens=maker::gradeTokens(raw);bool changed=false;
+            auto strip=[&](std::string& t,const QString& code){
+              if(code.isEmpty()||!maker::bracketToken(t)||!matchesCode14(t,code))return;
+              auto name=t.substr(1,t.size()-2);
+              // Do not produce an ambiguous CSV field or a reserved command.
+              if(name.empty()||name.find_first_of(",;|\"[]#\r\n")!=std::string::npos)return;
+              t=std::move(name);changed=true;
+            };
+            if(!tokens.empty()){strip(tokens.front(),first);if(tokens.size()>1)strip(tokens.back(),last);}
+            if(changed){line=line.substr(0,p+6);for(size_t i=0;i<tokens.size();++i){if(i)line+=", ";line+=tokens[i];}line+=suffix;original=line+(cr?"\r":"");}
+          }
+        }
+        out+=original;if(end<txt.size())out+='\n';start=end+1;
+      }
+      return out;
+    }
+'''
+ s=rep(s,anchor,helper+anchor)
+ return rep(s,'auto bytes=q(result.txt).toUtf8();','auto bytes=q(exportEdgeNames18(result.txt,cutoff)).toUtf8();')
+edit('src/main.cpp',export_edges)
+edit('LEIA_PRIMEIRO.txt',lambda s:s+'\n1.0.18 (revisão compatibilidade): somente abertura/encerramento do padrão do MAPA são exportados por nome sem colchetes, em linha separada por vírgulas, após validação normal. Outros áudios e comandos, rodízio, limites e posições preservados. A compatibilidade de categoria depende da Automação instalada.\n')
