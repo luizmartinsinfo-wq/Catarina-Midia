@@ -1,0 +1,75 @@
+    bool libraryRefreshPending13=false;
+    void finishDrag13(bool active){
+      dragging=active;
+      if(!active&&libraryRefreshPending13){libraryRefreshPending13=false;QTimer::singleShot(0,this,[this]{if(dragging){libraryRefreshPending13=true;return;}refreshLibrary();render();});}
+    }
+    // A closing sequence remains relative to the end, not an absolute index.
+    int suffix13(QDate day,const std::vector<std::string>& t)const{
+      int best=!t.empty()&&midia5::same(t.back(),"APOIOSAIDA")?1:0;
+      for(auto v:loadIntervalRules()){auto a=v.toObject();if(!a.value("enabled").toBool(true)||a.value("positionMode").toString()!="last"||!(a.value("days").toInt(127)&(1<<(day.dayOfWeek()-1))))continue;auto seq=a.value("sequence").toArray();int n=int(seq.size());if(n<1||n>int(t.size()))continue;bool match=true;for(int j=0;j<n;++j)if(!matchPermanent(t[t.size()-n+j],u(seq[j].toString())))match=false;if(match)best=qMax(best,n);}
+      return best;
+    }
+    bool keepSuffix13(QDate day,const std::vector<std::string>& before,const std::vector<std::string>& after)const{
+      int n=suffix13(day,before);if(n>int(after.size()))return false;for(int j=0;j<n;++j)if(!midia5::same(before[before.size()-n+j],after[after.size()-n+j]))return false;return true;
+    }
+    bool tailPinned13(QDate day,int m,QString token)const{
+      if(day!=currentDate)return false;for(auto& b:blocks)if(b.minuteOfDay==m){auto t=maker::gradeTokens(b.codes);int n=suffix13(day,t);for(int i=int(t.size())-n;i<int(t.size());++i)if(midia5::same(t[i],u(token)))return true;break;}return false;
+    }
+    midia5::Slots tailAnchors13(QDate day,const std::vector<std::string>& t)const{midia5::Slots out;int n=suffix13(day,t);for(int i=int(t.size())-n;i<int(t.size());++i)out[i]=t[i];return out;}
+    int safeInsert13(int idx,const std::vector<std::string>& original,int desired,const std::string& token){
+      int end=int(original.size())-suffix13(currentDate,original);int begin=!original.empty()&&midia5::same(original.front(),"APOIOCULT")?1:0;
+      if(begin>end)return -1;desired=std::clamp(desired,begin,end);
+      for(int distance=0;distance<=end-begin;++distance)for(int p:{desired+distance,desired-distance}){if(p<begin||p>end)continue;auto trial=original;trial.insert(trial.begin()+p,token);if(validPositions(idx,trial))return p;}return -1;
+    }
+    void programAudio13(QListWidgetItem* item,bool exact){
+      if(!item)return;auto token=item->data(Qt::UserRole).toString();auto file=item->data(Qt::UserRole+1).toString();
+      if(exact&&!file.isEmpty())try{token=q(midia::nameToken(u(QFileInfo(file).fileName())));}catch(...){warn("Nome de áudio não representável no MAPA.");return;}
+      if(token.isEmpty())return;QJsonObject rule{{"name",QString("Programar • ")+token},{"position",1},{"freq",0},{"days",127},{"enabled",true},{"fixed",true},{"automatic",true},{"sequence",QJsonArray{token}}};
+      if(!editIntervalRule(rule))return;auto arr=loadIntervalRules();bool duplicate=false;for(auto v:arr)if(v.toObject()==rule)duplicate=true;if(!duplicate)arr.append(rule);settings.setValue("regrasIntervalosV5",QJsonDocument(arr).toJson(QJsonDocument::Compact));settings.sync();autoPublish->setChecked(false);autoVersions.clear();refreshPermanentView();render();if(!permanentError.isEmpty())warn("Regra cadastrada. Revise a estrutura na Central de regras antes de gerar:\n"+permanentError);else{changed();state->setText("Regra cadastrada • revise o MAPA e publique quando desejar");}
+    }
+    struct CodeGoal13{QString code,label;int goal=0;};
+    QList<CodeGoal13> goals13(){
+      QMap<QString,QString> labels;QMap<QString,int> defaults;
+      for(auto c:names.keys())if(!commands.contains(u(c)))labels[c]=names.value(c,c);
+      for(auto v:advertisers){auto a=v.toObject();auto start=QDate::fromString(a.value("start").toString(),Qt::ISODate),end=QDate::fromString(a.value("end").toString(),Qt::ISODate);if(!a.value("enabled").toBool(true)||(start.isValid()&&currentDate<start)||(end.isValid()&&currentDate>end)||!(a.value("days").toInt(127)&(1<<(currentDate.dayOfWeek()-1))))continue;QStringList codes;for(auto x:a.value("links").toArray()){auto c=x.toObject().value("code").toString();if(!c.isEmpty()&&!codes.contains(c))codes<<c;}auto targets=a.value("targets").toArray();int goal=targets.size()>=7?targets.at(currentDate.dayOfWeek()-1).toInt():0;bool explicitGoal=false;for(auto c:codes)if(settings.contains("metas/"+QString::number(currentDate.dayOfWeek())+"/"+c))explicitGoal=true;for(auto c:codes)labels[c]=a.value("name").toString();if(!codes.isEmpty()&&!explicitGoal)defaults[codes.front()]=goal;}
+      QList<CodeGoal13> out;for(auto it=labels.cbegin();it!=labels.cend();++it){auto c=it.key();int n=settings.value("metas/"+QString::number(currentDate.dayOfWeek())+"/"+c,defaults.value(c)).toInt();out.append({c,it.value(),qBound(0,n,999)});}return out;
+    }
+    void completeMap13(){
+      if(!catalogReady||currentDate<QDate::currentDate()||blocks.empty()){warn("Selecione hoje ou uma data futura, cadastre os horários e aguarde o acervo.");return;}
+      QDialog d(this);d.setWindowTitle("Gerar MAPA completo • "+currentDate.toString("dd/MM/yyyy"));d.resize(760,570);auto* l=new QVBoxLayout(&d);auto* note=new QLabel("Primeiro as regras de vinhetas, sinais e Hora Certa; depois a distribuição por código. As inserções existentes são preservadas. Metas são totais por dia da semana, não por bloco.");note->setWordWrap(true);l->addWidget(note);
+      auto* rulesCheck=new QCheckBox("Aplicar regras dos intervalos (abertura, encerramento, TTS e vinhetas)");rulesCheck->setChecked(true);l->addWidget(rulesCheck);
+      auto* find=new QLineEdit;find->setPlaceholderText("Pesquisar código ou anunciante...");l->addWidget(find);auto goals=goals13();auto* table=new QTableWidget(goals.size(),3);table->setHorizontalHeaderLabels({"Código","Áudio / anunciante","Inserções por dia"});table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::Stretch);table->setEditTriggers(QAbstractItemView::NoEditTriggers);l->addWidget(table,1);QList<QSpinBox*> spins;for(int i=0;i<goals.size();++i){auto g=goals[i];table->setItem(i,0,new QTableWidgetItem(g.code));table->setItem(i,1,new QTableWidgetItem(g.label));auto* n=new QSpinBox;n->setRange(0,999);n->setValue(g.goal);table->setCellWidget(i,2,n);spins<<n;}
+      connect(find,&QLineEdit::textChanged,&d,[&](QString q){for(int i=0;i<goals.size();++i)table->setRowHidden(i,searchRank(normalized(goals[i].code+" "+goals[i].label),q)<0);});
+      auto* buttons=new QDialogButtonBox(QDialogButtonBox::Ok|QDialogButtonBox::Cancel);buttons->button(QDialogButtonBox::Ok)->setText("Simular MAPA");l->addWidget(buttons);connect(buttons,&QDialogButtonBox::accepted,&d,&QDialog::accept);connect(buttons,&QDialogButtonBox::rejected,&d,&QDialog::reject);if(d.exec()!=QDialog::Accepted)return;for(int i=0;i<goals.size();++i)goals[i].goal=spins[i]->value();
+      auto day=currentDate;auto original=blocks;auto audio=catalog();autoPublish->setChecked(false);periodBusy=true;
+      struct Reset{bool& b;~Reset(){b=false;}} reset{periodBusy};
+      RuleGeneration plan;plan.blocks=original;if(rulesCheck->isChecked())plan=calculateRules(day,original);else for(auto& block:original)plan.fixed[block.minuteOfDay]=positions(day,block.minuteOfDay);
+      if(!plan.issues.isEmpty()){warn("Estrutura não gerada. Revise as regras:\n"+plan.issues.mid(0,25).join('\n'));return;}
+      auto opt=options(day);opt.positions=plan.fixed;for(auto& [m,anchors]:plan.fixed)for(auto& [i,t]:anchors)opt.pinned[m].insert(u(groupCode(q(t))));
+      auto cutoff=day==QDate::currentDate()?minute(QTime::currentTime()):-1;
+      auto tokens=[&](const Block& b){return maker::gradeTokens(b.codes);};
+      auto count=[&](QString code){int n=0;for(auto& b:plan.blocks)if(!closed(day,b.minuteOfDay))for(auto& t:tokens(b))if(groupCode(q(t))==code)++n;return n;};
+      auto valid=[&](int i,const std::vector<std::string>& t){auto m=plan.blocks[i].minuteOfDay;return midia5::matches(t,plan.fixed[m])&&keepSuffix13(day,tokens(plan.blocks[i]),t);};
+      struct Check{bool ok=false;int seconds=0;midia::Result result;QString error;};
+      auto evaluate=[&](int i,const std::vector<std::string>& t)->Check{Check c;auto block=plan.blocks[i];int m=block.minuteOfDay;block.codes=mapa::join(t);auto localOpt=opt;localOpt.positions.clear();localOpt.positions[m]=plan.fixed[m];for(auto& [p,v]:tailAnchors13(day,t)){localOpt.positions[m][p]=v;localOpt.pinned[m].insert(u(groupCode(q(v))));}std::map<int,midia2::BlockResult> details;try{c.result=midia2::publish({block},audio,gaps,commands,u(iso(day)),localOpt,-1,{},&details);if(details.contains(m)){auto& x=details.at(m);c.seconds=x.planned;if(x.unknown&&localOpt.limits.contains(m)&&localOpt.limits.at(m).mode){c.error="Duração desconhecida";return c;}if(x.conflict){c.error="FIXO ou limite";return c;}if(localOpt.limits.contains(m)&&localOpt.limits.at(m).mode&&x.planned>localOpt.limits.at(m).seconds){c.error="Limite de duração";return c;}}c.ok=true;}catch(const std::exception& e){c.error=QString::fromUtf8(e.what());}return c;};
+      std::vector<Check> cache(plan.blocks.size());for(int i=0;i<int(plan.blocks.size());++i)if(plan.blocks[i].minuteOfDay>cutoff&&!closed(day,plan.blocks[i].minuteOfDay))cache[i]=evaluate(i,tokens(plan.blocks[i]));
+      QStringList pending;int added=0;std::map<std::string,int> expected;
+      // Spread one insertion per code per round, starting with the largest deficit.
+      std::stable_sort(goals.begin(),goals.end(),[&](auto a,auto b){return a.goal-count(a.code)>b.goal-count(b.code);});
+      QProgressDialog progress("Distribuindo inserções...","Cancelar",0,qMax(1,int(goals.size())),this);progress.setWindowModality(Qt::WindowModal);progress.setMinimumDuration(0);progress.setAutoClose(false);progress.setAutoReset(false);
+      for(int gi=0;gi<goals.size();++gi){auto g=goals[gi];progress.setValue(gi);progress.setLabelText("Distribuindo "+g.code+" • "+g.label);if(progress.wasCanceled()){progress.close();return;}if(g.goal<=0)continue;int need=qMax(0,g.goal-count(g.code));int placed=0;
+        for(int k=0;k<need;++k){std::vector<int> order;for(int i=0;i<int(plan.blocks.size());++i)if(cache[i].ok)order.push_back(i);std::stable_sort(order.begin(),order.end(),[&](int a,int b){return cache[a].seconds<cache[b].seconds;});bool found=false;for(int i:order){auto before=tokens(plan.blocks[i]);if(std::any_of(before.begin(),before.end(),[&](auto& t){return groupCode(q(t))==g.code;})){auto co=opt.companies.find(u(g.code));if(co==opt.companies.end()||!co->second.repeat)continue;}
+            int first=!before.empty()&&midia5::same(before.front(),"APOIOCULT")?1:0;int end=int(before.size())-suffix13(day,before);
+            for(int p=end;p>=first;--p){auto next=before;next.insert(next.begin()+p,u(g.code));if(!valid(i,next))continue;auto c=evaluate(i,next);if(!c.ok||c.result.skipped>cache[i].result.skipped||c.result.insertions!=cache[i].result.insertions+1)continue;bool same=true;for(auto [code,n]:cache[i].result.counts)if(c.result.counts[code]<n)same=false;if(!same||c.result.counts[u(g.code)]!=cache[i].result.counts[u(g.code)]+1)continue;plan.blocks[i].codes=mapa::join(next);cache[i]=std::move(c);++placed;++added;found=true;break;}if(found)break;}if(!found)break;}
+        if(placed<need)pending<<g.code+" • "+g.label+" — "+QString::number(need-placed)+" inserção(ões) sem espaço elegível";
+      }
+      progress.close();
+      // Validate full-day resolution, including the daily rotation and all fixed positions.
+      try{auto finalOpt=opt;for(auto& block:plan.blocks){auto t=tokens(block);for(auto& [p,v]:tailAnchors13(day,t)){finalOpt.positions[block.minuteOfDay][p]=v;finalOpt.pinned[block.minuteOfDay].insert(u(groupCode(q(v))));}}
+        auto result=midia2::publish(plan.blocks,audio,gaps,commands,u(iso(day)),finalOpt,cutoff);std::map<std::string,int> planned;
+        for(auto& block:plan.blocks)if(block.minuteOfDay>cutoff&&!closed(day,block.minuteOfDay))for(auto& t:tokens(block))if(!commands.contains(mapa::upper(t)))++planned[u(groupCode(q(t)))];for(auto& [c,n]:planned)if(result.counts[c]<n)pending<<q(c)+" • "+QString::number(n-result.counts[c])+" inserção(ões) futuras não elegíveis na conferência final";if(result.skipped)pending<<QString::number(result.skipped)+" item(ns) não elegíveis na simulação de publicação; confira antes de publicar.";
+      }catch(const std::exception& e){pending<<QString("Conferência final: ")+QString::fromUtf8(e.what());}
+      QDialog review(this);review.setWindowTitle("Resultado da geração");review.resize(690,480);auto* rl=new QVBoxLayout(&review);auto* summary=new QLabel(QString("%1 regras aplicadas • %2 novas inserções • %3 pendências").arg(plan.applied).arg(added).arg(pending.size()));rl->addWidget(summary);auto* report=new QPlainTextEdit(pending.isEmpty()?"Sem pendências identificadas. Revise e publique quando desejar.":pending.join('\n'));report->setReadOnly(true);rl->addWidget(report);auto* consent=new QCheckBox("Salvar rascunho mesmo com pendências (não publicar)");consent->setVisible(!pending.isEmpty());rl->addWidget(consent);auto* rb=new QDialogButtonBox(QDialogButtonBox::Save|QDialogButtonBox::Cancel);rb->button(QDialogButtonBox::Save)->setText("Aplicar ao MAPA");rb->button(QDialogButtonBox::Save)->setEnabled(pending.isEmpty());rl->addWidget(rb);connect(consent,&QCheckBox::toggled,rb->button(QDialogButtonBox::Save),&QPushButton::setEnabled);connect(rb,&QDialogButtonBox::accepted,&review,&QDialog::accept);connect(rb,&QDialogButtonBox::rejected,&review,&QDialog::reject);if(review.exec()!=QDialog::Accepted)return;
+      if(day<QDate::currentDate()||(day==QDate::currentDate()&&cutoff!=minute(QTime::currentTime()))){warn("O horário mudou durante a simulação. Gere novamente para preservar os blocos passados.");return;}
+      if(!saveDraft()||!saveGenerated(day,plan,"GERAÇÃO COMPLETA • "+iso(day))){warn("Falha ao salvar o rascunho.");return;}for(auto g:goals)settings.setValue("metas/"+QString::number(day.dayOfWeek())+"/"+g.code,g.goal);settings.sync();blocks=std::move(plan.blocks);sourceFile="GERAÇÃO COMPLETA • "+iso(day);dirty=false;autoVersions.clear();refreshPermanentView();render();state->setText(QString("%1 novas inserções • %2 pendências • rascunho salvo").arg(added).arg(pending.size()));
+    }
