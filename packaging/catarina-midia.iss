@@ -23,6 +23,7 @@ WizardStyle=modern
 CloseApplications=no
 RestartApplications=no
 AlwaysRestart=no
+SetupIconFile=..\dist\Catarina Midia.ico
 UninstallDisplayIcon={app}\Catarina Midia.exe
 SetupLogging=yes
 
@@ -39,8 +40,8 @@ Name: "{app}\DADOS"; Permissions: users-modify; Flags: uninsneveruninstall
 Source: "..\dist\*"; DestDir: "{app}"; Excludes: "DADOS,DADOS\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\Catarina Midia"; Filename: "{app}\Catarina Midia.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\Catarina Midia"; Filename: "{app}\Catarina Midia.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{group}\Catarina Midia"; Filename: "{app}\Catarina Midia.exe"; IconFilename: "{app}\Catarina Midia.ico"; WorkingDir: "{app}"
+Name: "{autodesktop}\Catarina Midia"; Filename: "{app}\Catarina Midia.exe"; IconFilename: "{app}\Catarina Midia.ico"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Messages]
 brazilianportuguese.WelcomeLabel2=Este instalador prepara o Catarina Mídia para uso no computador do ar. Feche o Catarina Mídia em todos os computadores antes de instalar ou atualizar. Não é necessário fechar o Catarina Automação FM. Os cadastros em DADOS serão preservados.
