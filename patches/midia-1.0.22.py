@@ -26,9 +26,9 @@ def core(s):
  // omissions. Physical absence must NOT be treated as a disabled audio.
  auto declared=declarations22(files,opt.declared);int deliberate=0;
  for(auto& b:blocks)if(b.minuteOfDay>cutoff&&!invalidPositions.contains(b.minuteOfDay)&&!midia::blocked(gaps,{date,midia::weekday(date),b.minuteOfDay})){
-   auto it=opt.positions.find(b.minuteOfDay);midia5::Slots slots=it==opt.positions.end()?midia5::Slots{}:it->second;
-   auto effective=compact22(maker::gradeTokens(b.codes),slots,declared,commands,opt,{date,midia::weekday(date),b.minuteOfDay});
-   deliberate+=effective.omitted;b.codes=mapa::join(effective.tokens);if(it!=opt.positions.end())it->second=std::move(effective.slots);
+   auto it=opt.positions.find(b.minuteOfDay);midia5::Slots anchors22=it==opt.positions.end()?midia5::Slots{}:it->second;
+   auto effective=compact22(maker::gradeTokens(b.codes),anchors22,declared,commands,opt,{date,midia::weekday(date),b.minuteOfDay});
+   deliberate+=effective.omitted;b.codes=mapa::join(effective.tokens);if(it!=opt.positions.end())it->second=std::move(effective.anchors22);
  }
  auto resolved=midia::publish(blocks,files,gaps,commands,date,cutoff,old);
  // In strict publication, identify the actual unresolved reference. In the

@@ -38,11 +38,11 @@ inline std::string omission22(const std::string& token,const std::vector<mapa::A
  }else if(hasGroup&&!eligible)return "AUDIOS DESATIVADOS OU FORA DA VIGENCIA";
  return {};
 }
-struct Effective22{std::vector<std::string> tokens;midia5::Slots slots;int omitted=0;};
-inline Effective22 compact22(const std::vector<std::string>& tokens,const midia5::Slots& slots,const std::vector<mapa::Audio>& declared,const std::set<std::string>& commands,const Options& opt,const mapa::Moment& m){
+struct Effective22{std::vector<std::string> tokens;midia5::Slots anchors22;int omitted=0;};
+inline Effective22 compact22(const std::vector<std::string>& tokens,const midia5::Slots& anchors22,const std::vector<mapa::Audio>& declared,const std::set<std::string>& commands,const Options& opt,const mapa::Moment& m){
  Effective22 result;for(int i=0;i<int(tokens.size());++i){
    if(!omission22(tokens[i],declared,commands,opt,m).empty()){++result.omitted;continue;}
-   if(auto it=slots.find(i);it!=slots.end())result.slots[int(result.tokens.size())]=it->second;
+   if(auto it=anchors22.find(i);it!=anchors22.end())result.anchors22[int(result.tokens.size())]=it->second;
    result.tokens.push_back(tokens[i]);
  }
  return result;
